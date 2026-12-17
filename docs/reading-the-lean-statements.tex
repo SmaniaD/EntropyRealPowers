@@ -1,0 +1,982 @@
+% Compile twice with LuaLaTeX. This source contains all the Lean excerpts.
+\documentclass[11pt,a4paper]{article}
+\usepackage[left=23mm,right=23mm,top=26mm,bottom=24mm,headheight=23pt,headsep=16pt]{geometry}
+\usepackage{amsmath}
+\usepackage{fontspec,unicode-math}
+\usepackage{xcolor,fancyvrb,fancyhdr}
+\usepackage{hyperref}
+
+\setmainfont{LibertinusSerif-Regular.otf}[
+  BoldFont=LibertinusSerif-Bold.otf,ItalicFont=LibertinusSerif-Italic.otf,
+  BoldItalicFont=LibertinusSerif-BoldItalic.otf]
+\setsansfont{LibertinusSans-Regular.otf}[BoldFont=LibertinusSans-Bold.otf,
+  ItalicFont=LibertinusSans-Italic.otf]
+\setmathfont{LibertinusMath-Regular.otf}
+% The mono font lacks the script letters used for the order and the neighborhood filter.
+\directlua{luaotfload.add_fallback("leansymbols", {"[LibertinusMath-Regular.otf]:mode=node;"})}
+\setmonofont{DejaVuSansMono.ttf}[Scale=0.865,RawFeature={fallback=leansymbols}]
+\definecolor{ink}{HTML}{163853}
+\definecolor{accent}{HTML}{12665F}
+\definecolor{rulegray}{HTML}{9DBAB6}
+\hypersetup{colorlinks=true,linkcolor=accent,urlcolor=accent,
+  pdftitle={Reading the Lean statements. Entropy and hyperbolicity for real critical orders},
+  pdfsubject={A line-by-line guide to Theorems 1.1 to 1.4}}
+\setcounter{secnumdepth}{1}
+\setcounter{tocdepth}{2}
+\renewcommand{\thesection}{1.\arabic{section}}
+\renewcommand{\contentsname}{Guide to the four statements}
+\renewcommand{\theFancyVerbLine}{\sffamily\footnotesize\color{accent}\arabic{FancyVerbLine}}
+\newcommand{\leanspacing}{1.05}
+\DefineVerbatimEnvironment{Lean}{Verbatim}{numbers=left,numbersep=6pt,
+  xleftmargin=20pt,frame=leftline,framesep=5pt,framerule=0.8pt,
+  rulecolor=\color{rulegray},fontsize=\small,baselinestretch=\leanspacing,
+  formatcom=\color{ink},listparameters=\setlength{\topsep}{6pt}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{ink}Entropy and hyperbolicity for real critical orders}
+\fancyhead[R]{\small\sffamily\color{accent}\nouppercase{\leftmark}}
+\renewcommand{\sectionmark}[1]{\markboth{Theorem \thesection}{}}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height 0.45pt\hfill}}
+\fancyfoot[L]{\small\texttt{\color{ink}Statements.lean}}
+\fancyfoot[R]{\small\sffamily\color{ink}\thepage\enspace/\enspace\pageref*{guide:last}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt minus 1pt}
+\linespread{1.08}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\raggedbottom
+\emergencystretch=1.5em
+
+\begin{document}
+
+
+\markboth{Reader's guide}{}
+{\sffamily\bfseries\color{ink}\fontsize{25}{28}\selectfont
+Reading the four Lean statements\par}
+\smallskip
+{\large\itshape Monotonicity of entropy and density of hyperbolicity\\
+for real critical orders\par}
+\medskip
+
+Fix a real number $\ell>1$. We study the family
+\[
+                    f_c(x)=|x|^\ell+c,\qquad c\in\mathbb R.
+\]
+Which quantities are fixed when we differentiate? Which ones can we choose
+after the parameter is given? We read \texttt{Statements.lean} line by line.
+The \hyperref[app:full]{appendix} pairs each theorem from
+\href{https://github.com/SmaniaD/EntropyRealPowers/blob/main/docs/pdf/entropy-and-hyperbolicity-real-powers.pdf}{the paper}
+with its complete Lean declaration and preserves the paper's equation numbers.
+
+\begingroup
+\setlength{\parskip}{1pt}
+\phantomsection\label{guide:contents}
+\tableofcontents
+\markboth{Reader's guide}{}
+\endgroup
+
+\subsection*{Where is the proof?}
+
+Lines 1--4 import only Mathlib. Lines 20--21 open the usual notation
+and allow noncomputable definitions. The namespace
+\texttt{RealPowers.Statements} runs from line 23 to line 101.
+
+The expression \texttt{def Theorem1\_1 : Prop :=} gives a name to a
+proposition. We can read the whole proposition before opening any file
+of the proof. In \texttt{StatementProofs.lean} we find the following line.
+\begin{Verbatim}[fontsize=\small,formatcom=\color{ink},xleftmargin=20pt]
+theorem monotonicity : Theorem1_1 := by
+\end{Verbatim}
+The word \texttt{by} begins the proof. The other proofs are
+\texttt{hyperbolicity}, \texttt{transversality} and \texttt{speed}.
+All four are independent of \texttt{Main.lean}. For examples see
+\texttt{GuideExamples.lean} and \texttt{ShortOrbits.lean}.
+
+\textbf{Reading the symbols.} The letters $\mathbb R$ and $\mathbb N$
+denote the reals and the natural numbers, including zero in $\mathbb N$.
+Read $\forall$ as “for every”, $\exists$ as “there exists”, $\wedge$
+as “and”, and $P\to Q$ as “if $P$, then $Q$”. An expression such as
+\texttt{fun c ↦ f c 0} denotes the function $c\mapsto f_c(0)$.
+
+Throughout the guide, $f_c^0$ is the identity. Lean writes the $n$-th
+iterate as \texttt{(f c)\^{}[n]} and a power of a number as
+\texttt{t\^{}n}. Both occur in Theorem~\ref{sec:transversality}.
+
+\newpage
+\fancyfoot[C]{\small\sffamily
+  \hyperref[full:\arabic{section}]{Paper and Lean on page~\pageref*{full:\arabic{section}}}}
+\section{Monotonicity of entropy}\label{sec:entropy}
+
+We will compare the entropies of two maps with different critical values.
+Before comparing them, we must specify the set on which each entropy is
+taken. This set also depends on the parameter.
+
+\begin{Lean}[firstnumber=29]
+def Theorem1_1 : Prop :=
+  ∀ {ℓ : ℝ}, 1 < ℓ →
+    let f (c x : ℝ) := |x| ^ ℓ + c
+\end{Lean}
+
+\textbf{Lines 29 and 30.} We give the statement a name and fix a real
+order $\ell$. The braces allow Lean to infer $\ell$ when we apply the
+theorem. The quantifier $\forall$ ranges over every real order, and
+the arrow means that we have to assume $1<\ell$. No restriction on $c$
+has been imposed.
+
+\textbf{Line 31.} A \texttt{let} introduces a local definition.
+The notation \texttt{f c x} stands for $f_c(x)$. In particular $f_c(0)=c$,
+so increasing $c$ means increasing the critical value. The power is a real
+power with nonnegative base.
+
+\begin{Lean}[firstnumber=32]
+    let K (c : ℝ) := {x : ℝ | ∃ R, ∀ n : ℕ, |(f c)^[n] x| ≤ R}
+\end{Lean}
+
+\textbf{Line 32.} For a point $x$ to belong to \texttt{K c}, we must
+be able to choose one real number $R$ such that
+\[
+                         |f_c^n(x)|\le R\quad\text{for every }n\ge0 .
+\]
+The bound can depend on $c$ and $x$. Moving $\exists R$ to the right
+of $\forall n$ would allow us to take $R=|f_c^n(x)|$ at each time,
+and every point would satisfy the condition. Thus this line selects
+exactly the bounded forward orbits. Their set $K_c$ is forward invariant
+since the orbit of $f_c(x)$ is a tail of the orbit of $x$.
+
+\begin{Lean}[firstnumber=33]
+    let h (c : ℝ) := max 0 (Dynamics.coverEntropy (f c) (K c))
+\end{Lean}
+
+\textbf{Line 33.} We write $h(c)$ for the topological entropy of $f_c$
+on $K_c$. Mathlib's \texttt{Dynamics.coverEntropy} takes the map and
+the set as separate arguments. For nonempty $K_c$, we can read this
+definition in terms of separated points. For $\varepsilon>0$ and
+$n\ge1$, let $N_n(f_c,\varepsilon)$ be the largest number of points in
+$K_c$ such that for any two distinct ones $x,y$ we have
+$|f_c^j(x)-f_c^j(y)|\ge\varepsilon$ for some $0\le j<n$. Then
+\[
+       h(c)=\sup_{\varepsilon>0}\limsup_{n\to\infty}
+             \frac{\log N_n(f_c,\varepsilon)}{n}.
+\]
+The comparison with covers in \texttt{EntropySeparated.lean} applies
+since $K_c$ is compact and forward invariant. When $K_c$ is empty,
+Mathlib gives $-\infty$. Taking the maximum with zero gives the convention
+of the article and leaves every nonempty case unchanged.
+
+\begin{Lean}[firstnumber=34]
+    let a := (2 : ℝ) ^ (ℓ-1)⁻¹
+    let b := (1-ℓ⁻¹) * ℓ ^ (-(ℓ-1)⁻¹)
+\end{Lean}
+
+\textbf{Lines 34 and 35.} Read \texttt{(ℓ-1)⁻¹} as $1/(\ell-1)$. The
+letters \texttt{a} and \texttt{b} in the two lines stand respectively for
+\[
+            a_*=2^{1/(\ell-1)},\qquad
+            c_+=(1-\ell^{-1})\ell^{-1/(\ell-1)}.
+\]
+The critical orbit is bounded precisely for $-a_*\le c\le c_+$.
+For instance, when $\ell=2$ this is the interval $[-2,1/4]$.
+Here \texttt{b} denotes the right endpoint in parameter space.
+
+\newpage
+\subsection{Counting laps and comparing parameters}
+
+One could subdivide a monotone interval as many times as one wishes.
+To obtain a number determined by the map we count the maximal intervals.
+Lines 36--38 specify both the property of an interval and the order used
+to test maximality.
+
+\begin{Lean}[firstnumber=36]
+    let L (c : ℝ) (n : ℕ) :=
+      {J : Set ℝ | Maximal (fun I : Set ℝ ↦ I ⊆ K c ∧ I.OrdConnected ∧
+        (StrictMonoOn ((f c)^[n]) I ∨ StrictAntiOn ((f c)^[n]) I)) J}.ncard
+\end{Lean}
+
+\textbf{Line 36.} Fix a parameter $c$ and a natural number $n$. The
+quantity \texttt{L c n} will count the laps of the single map $f_c^n$.
+
+\textbf{Line 37.} The variable $I$ ranges over sets of real numbers.
+The conditions $I\subseteq K_c$ and \texttt{I.OrdConnected} say that
+$I$ lies in $K_c$ and contains every point between any two of its points.
+Thus $I$ is an interval. The expression \texttt{fun I} begins the
+description of a property of $I$.
+
+\textbf{Line 38.} On this interval the iterate must be strictly increasing
+or strictly decreasing. The symbol $\vee$ allows either orientation.
+A set $J$ is maximal if it has the property and any interval $I$ with
+the property containing $J$ must equal $J$. Adjacent laps can share an
+endpoint. The operation \texttt{ncard} counts the resulting set of
+intervals. It returns zero for an infinite set, so finiteness matters.
+In the parameter interval of line 42, $K_c$ is an interval. The finitely
+many preimages of $0$ of orders $0$ through $n-1$ subdivide it into
+intervals of strict monotonicity.
+
+For instance, at $c=0$ we have $f_0^n(x)=|x|^{\ell^n}$ for $n\ge1$.
+Points with $|x|>1$ escape and $K_0=[-1,1]$. The two laps are
+$[-1,0]$ and $[0,1]$, so $L(0,n)=2$ for every $n\ge1$.
+
+\begin{Lean}[firstnumber=39]
+    (∀ c₁ c₂ : ℝ, c₁ < c₂ → h c₂ ≤ h c₁) ∧
+    (∀ c ≤ -a, h c = ↑(Real.log 2)) ∧
+    (∀ c ≥ (-1 : ℝ), h c = 0) ∧
+\end{Lean}
+
+\textbf{Line 39.} The first conclusion is global. For $c_1<c_2$,
+\[
+             h_{\rm top}(f_{c_2}|_{K_{c_2}})
+             \le h_{\rm top}(f_{c_1}|_{K_{c_1}}).
+\]
+Equality is allowed. Each occurrence of $h$ uses the bounded set
+for its own parameter.
+
+\textbf{Lines 40 and 41.} The next two conclusions give the constant
+ranges. Using the natural logarithm we get $\log 2$ for $c\le-a_*$ and zero for $c\ge-1$,
+including the indicated endpoints. The upward arrow inserts the real
+number $\log 2$ into the extended real numbers, the type of $h(c)$.
+
+\begin{Lean}[firstnumber=42]
+    (∀ n : ℕ, 0 < n → AntitoneOn (fun c ↦ L c n) (Icc (-a) b))
+\end{Lean}
+
+\textbf{Line 42.} Fix $n\ge1$. The notation \texttt{Icc} includes both
+endpoints. The assertion \texttt{AntitoneOn} means that
+\[
+   -a_*\le c_1\le c_2\le c_+
+       \quad\Longrightarrow\quad L(c_2,n)\le L(c_1,n).
+\]
+This compares the actual lap counts at the same time $n$, before any
+limit in $n$ is taken. The conjunctions $\wedge$ at the ends of
+lines 39--41 require all four conclusions.
+
+\newpage
+\section{Density of hyperbolicity}\label{sec:density}
+
+We want to know which parameters have a critical orbit attracted to a
+cycle and which have a critical orbit escaping to infinity. The theorem
+also estimates derivatives along the bounded orbits left after removing
+the attracting basin.
+
+\begin{Lean}[firstnumber=47]
+def Theorem1_2 : Prop :=
+  ∀ {ℓ : ℝ}, 1 < ℓ →
+    let f (c x : ℝ) := |x| ^ ℓ + c
+    let K (c : ℝ) := {x : ℝ | ∃ R, ∀ n : ℕ, |(f c)^[n] x| ≤ R}
+    let J := Icc (-((2 : ℝ) ^ (ℓ-1)⁻¹)) ((1-ℓ⁻¹) * ℓ ^ (-(ℓ-1)⁻¹))
+\end{Lean}
+
+\textbf{Lines 47 and 48.} This is a new proposition. We again fix
+one real $\ell>1$. All the sets of parameters below correspond to that
+same choice of $\ell$.
+
+\textbf{Lines 49 and 50.} We define $f_c$ and $K_c$ as in lines 31
+and 32. Thus $f_c(x)=|x|^\ell+c$ and $K_c$ consists of points whose
+entire forward orbit is bounded. Each \texttt{let} is local to the
+proposition in which it occurs.
+
+\textbf{Line 51.} The closed interval $J=[-a_*,c_+]$ is a set of
+parameters. The set $K_c$ is a set of initial points for one map. The
+distinction matters in the last four lines of this theorem.
+
+\begin{Lean}[firstnumber=52]
+    let attracts (c p : ℝ) (n : ℕ) :=
+      0 < n ∧ (f c)^[n] p = p ∧ |deriv ((f c)^[n]) p| < 1
+\end{Lean}
+
+\textbf{Line 52.} The expression \texttt{attracts c p n} is a property
+of a parameter $c$, a point $p$ and a proposed return time $n$.
+
+\textbf{Line 53.} We require the three conditions
+\[
+              n>0,\qquad f_c^n(p)=p,\qquad |(f_c^n)'(p)|<1 .
+\]
+Here \texttt{deriv g p} denotes the derivative of the real function $g$
+at $p$. The iterate is differentiable since $|x|^\ell$ is differentiable
+even at zero for $\ell>1$. We hold $c$ fixed. If $q$ is the least period
+and $n=kq$, the chain rule gives $(f_c^n)'(p)=((f_c^q)'(p))^k$.
+Thus using any positive return time gives the same test for attraction.
+
+\begin{Lean}[firstnumber=54]
+    let B (c p : ℝ) := {x : ℝ | Tendsto (fun n : ℕ ↦
+      Metric.infDist ((f c)^[n] x) (range (fun i : ℕ ↦ (f c)^[i] p))) atTop (𝓝 0)}
+\end{Lean}
+
+\textbf{Line 54.} We define the basin $B(c,p)$ by a convergence
+condition on the orbit of an initial point $x$.
+
+\textbf{Line 55.} The \texttt{range} of the function of $i$ is the
+whole orbit $\mathcal O_c(p)=\{f_c^i(p):i\ge0\}$. When $p$ is periodic
+this set is finite. The expression \texttt{Metric.infDist} is then the
+minimum of the distances to these points. Read the two lines together as
+\[
+ x\in B(c,p)\quad\Longleftrightarrow\quad
+ \lim_{n\to\infty}\min_{z\in\mathcal O_c(p)}|f_c^n(x)-z|=0 .
+\]
+The first filter, \texttt{atTop}, sends $n$ to infinity. The second,
+$\mathcal N(0)$, asks that the distance tend to zero. The orbit of
+$x$ may approach different points of the cycle at different times.
+
+\newpage
+\subsection{Attraction, escape and uniform expansion}
+
+We now apply the definition of the basin to the critical point. The
+parameter $c$ and the initial point $0$ play different roles here.
+
+\begin{Lean}[firstnumber=56]
+    let A := {c : ℝ | ∃ p n, attracts c p n ∧ 0 ∈ B c p}
+\end{Lean}
+
+\textbf{Line 56.} To show that $c$ belongs to $A$, we must find a point
+$p$ and a positive return time $n$ satisfying line 53, and then check
+that the orbit of $0$ approaches the cycle of $p$. The expression
+$0\in B(c,p)$ imposes this last condition. The choices of $p$ and $n$
+may depend on $c$.
+
+For instance, for $c=-1$ and any $\ell>1$ we have
+\[
+               0\ \longmapsto\ -1\ \longmapsto\ 0 .
+\]
+Take $p=0$ and $n=2$. The multiplier $f_{-1}'(-1)f_{-1}'(0)$ vanishes.
+The orbit alternates between two points, so it has no limit in
+$\mathbb R$. Its distance to the cycle is zero at every time. This
+explains why line 55 uses the entire range of the orbit.
+
+\begin{Lean}[firstnumber=57]
+    let E := {c : ℝ | Tendsto (fun n : ℕ ↦ (f c)^[n] 0) atTop atTop}
+\end{Lean}
+
+\textbf{Line 57.} In the definition of $E$ the two occurrences of
+\texttt{atTop} refer to different spaces. Time tends to infinity in
+$\mathbb N$ and the critical orbit tends to $+\infty$ in $\mathbb R$.
+Written with quantifiers, this is
+\[
+   c\in E\quad\Longleftrightarrow\quad
+   \forall M\in\mathbb R\ \exists N\in\mathbb N\
+      \forall n\ge N,\quad f_c^n(0)>M .
+\]
+For $\ell=2$ and $c=1$ we have $f_1(x)-x=(x-1/2)^2+3/4$.
+Thus $f_1^n(0)\ge 3n/4$ and $1\in E$. Since a finite cycle is bounded,
+an escaping orbit cannot approach it. Hence $A\cap E=\varnothing$.
+
+\begin{Lean}[firstnumber=58]
+    let expands (c : ℝ) (Y : Set ℝ) :=
+      ∃ a r : ℝ, 0 < a ∧ 1 < r ∧ ∀ x ∈ Y, ∀ n : ℕ, 0 < n →
+        a * r^n ≤ |deriv ((f c)^[n]) x|
+\end{Lean}
+
+\textbf{Line 58.} Fix $c$ and a set $Y$ of initial points. The property
+\texttt{expands c Y} will be used with two different choices of $Y$.
+
+\textbf{Line 59.} We choose $a>0$ and $r>1$ once $c$ and $Y$ are given.
+This $a$ is the prefactor in an estimate, unrelated to $a_*$ in line 34.
+The quantifiers over $x$ and $n$ come \emph{after} these choices.
+
+\textbf{Line 60.} For every $x\in Y$ and every $n\ge1$ we must have
+\[
+                  |(f_c^n)'(x)|\ge a r^n .
+\]
+The same constants work for all these points and times. This is the
+meaning of uniform expansion here. The factor $a$ can be small, so the
+estimate allows $|f_c'(x)|\le1$ at some points.
+
+In a nonempty $Y$ the estimate rules out any point whose orbit reaches
+zero. Indeed, if $f_c^j(x)=0$, then the chain rule gives
+$(f_c^{j+1})'(x)=f_c'(0)(f_c^j)'(x)=0$, contradicting line 60 at
+time $j+1$.
+\newpage
+\subsection{Two parameter spaces and the expanding sets}
+
+Where do we take open sets? Lines 61 and 62 give two answers. It is
+useful to read the type of $c$ before interpreting the words
+\texttt{IsOpen} and \texttt{Dense}.
+
+\begin{Lean}[firstnumber=61]
+    IsOpen {c : J | (c : ℝ) ∈ A} ∧ Dense {c : J | (c : ℝ) ∈ A} ∧
+\end{Lean}
+
+\textbf{Line 61.} A variable of type \texttt{J} consists of a real
+number together with the information that it lies in $J=[-a_*,c_+]$.
+The expression \texttt{(c : ℝ)} takes the real number so we can test
+membership in $A$. The two assertions use the relative topology of $J$.
+
+\begin{itemize}
+\item For every $c\in A\cap J$ there is $\rho>0$ such that
+      $(c-\rho,c+\rho)\cap J\subseteq A$.
+\item For every $c\in J$ and every $\rho>0$ there is $u\in A\cap J$
+      with $|u-c|<\rho$.
+\end{itemize}
+In particular the second assertion also applies at the endpoints. It
+does not assert that either endpoint belongs to $A$.
+
+\begin{Lean}[firstnumber=62]
+    IsOpen (A ∪ E) ∧ Dense (A ∪ E) ∧
+\end{Lean}
+
+\textbf{Line 62.} We now take $c$ in the whole real line and include
+escape. The union $A\cup E$ is open, and every nonempty open interval
+in $\mathbb R$ meets this union. These are the hyperbolic parameters
+of the article. Density alone gives no estimate of the Lebesgue measure
+of the complement.
+
+\begin{Lean}[firstnumber=63]
+    (∀ c p n, attracts c p n → expands c (K c \ B c p)) ∧
+\end{Lean}
+
+\textbf{Line 63.} Take any $c,p,n$ satisfying the attraction test of
+line 53. The backslash denotes set difference. We apply lines 58--60 to
+\[
+            Y=K_c\setminus B(c,p)
+              =\{x\in K_c:x\notin B(c,p)\}.
+\]
+We remove all points attracted to the cycle, including the cycle itself.
+The $n$ in line 63 gives a return time for $p$. Once the set $Y$ is
+fixed, the time in the expansion estimate ranges independently over
+\emph{all} positive integers.
+
+\begin{Lean}[firstnumber=64]
+    (∀ c ∈ E, expands c (K c))
+\end{Lean}
+
+\textbf{Line 64.} If $c\in E$, we take $Y=K_c$. Escape of $0$ can
+coexist with bounded orbits. Take $\ell=2$ and $c=-3$. The orbit of
+$0$ begins $0,-3,6,33,\ldots$ and escapes since $x^2-3\ge x+1$ for
+$x\ge6$. Yet the fixed point $(1+\sqrt{13})/2$ belongs to $K_{-3}$.
+
+The conjunctions in lines 61--63 give all six conclusions together.
+Neither expansion assertion requires constants common to different
+parameters. If $K_c$ is empty, as it is for $c>c_+$, the quantifier
+over $x$ in line 59 imposes no condition. In the example $c=-3$
+the estimate must hold, in particular, along the fixed orbit above.
+\newpage
+\section{Positive transversality}\label{sec:transversality}
+
+Suppose the critical point returns to itself for the first time at time
+$n$. We will compare the motion of $f_c^n(0)$ as the parameter varies
+with the derivative of the preceding iterate at the critical value.
+The finite sum in line 71 contains both pieces of information.
+
+\begin{Lean}[firstnumber=68]
+def Theorem1_3 : Prop :=
+  ∀ {ℓ : ℝ}, 1 < ℓ → ∀ (c : ℝ) (n : ℕ), 0 < n →
+    let f (u x : ℝ) := |x| ^ ℓ + u
+\end{Lean}
+
+\textbf{Lines 68 and 69.} For a fixed real order $\ell>1$, take any real
+parameter $c$ and any natural number $n>0$. There is one more hypothesis
+in line 72. The arrow after $0<n$ leaves all the subsequent lines
+under this assumption.
+
+\textbf{Line 70.} The letter $u$ denotes the parameter of the family
+$f_u(x)=|x|^\ell+u$. We reserve $c$ for the parameter at which the
+derivatives will be evaluated. Fixing $u=c$ gives a function of $x$.
+Fixing the initial point $0$ and varying $u$ gives a function of $u$
+for each iterate.
+
+\begin{Lean}[firstnumber=71]
+    let Q (t : ℝ) := ∑ j ∈ Finset.range n, t^j / deriv ((f c)^[j]) c
+\end{Lean}
+
+\textbf{Line 71.} We first keep $c$ fixed. Put
+\[
+         D_j=(f_c^j)'(c)
+          =\left.\frac{d}{dx}f_c^j(x)\right|_{x=c}.
+\]
+In \texttt{deriv ((f c)\^{}[j]) c}, the first $c$ selects the map and
+the last $c$ selects the point. The notation \texttt{Finset.range n}
+denotes $\{0,1,\ldots,n-1\}$. Thus for a real variable $t$ we define
+\[
+              Q(t)=\sum_{j=0}^{n-1}\frac{t^j}{D_j}.
+\]
+Since $f_c^0$ is the identity, $D_0=1$. The zeroth power $t^0$ is $1$
+even at $t=0$. Thus the first term is $1$ and $Q(0)=1$. Lean defines division by zero in $\mathbb R$ to have value zero.
+Consequently line 71 alone places no restriction on the $D_j$. Line 73
+will show that the divisions here have their usual mathematical meaning.
+
+\begin{Lean}[firstnumber=72]
+    minimalPeriod (f c) 0 = n →
+\end{Lean}
+
+\textbf{Line 72.} The last hypothesis says that $n$ is the
+\emph{least} period of $0$. Together with $0<n$ it means exactly
+\[
+            f_c^n(0)=0,\qquad f_c^i(0)\ne0\quad(0<i<n).
+\]
+Mathlib assigns minimal period zero to a nonperiodic point. This is why
+line 69 requires a positive $n$. An arbitrary positive return time, as in
+line 53, would allow a visit to zero before time $n$.
+
+For example, if $n=1$, then $f_c(0)=c=0$ and the entire sum is $Q(t)=1$.
+The spatial derivative used in the quotient below is then $D_0=1$.
+\newpage
+\subsection{Two derivatives in the same formula}
+
+We read the three conclusions in order. The first justifies division,
+the second controls the sign on a whole interval, and the third
+identifies the value at its right endpoint.
+
+\begin{Lean}[firstnumber=73]
+      (∀ j < n, deriv ((f c)^[j]) c ≠ 0) ∧
+\end{Lean}
+
+\textbf{Line 73.} For $0\le j<n$, the chain rule gives
+\[
+ D_j=\prod_{i=0}^{j-1} f_c'(f_c^i(c))
+     =\prod_{i=1}^{j} f_c'(f_c^i(0)).
+\]
+The second equality uses $c=f_c(0)$. Each argument in the last product
+is nonzero by minimality of $n$. Since $|f_c'(x)|=\ell |x|^{\ell-1}$
+for $x\ne0$, every factor is nonzero. This also gives $D_0=1$ by the
+empty product convention.
+
+\begin{Lean}[firstnumber=74]
+      (∀ t ∈ Icc (0 : ℝ) 1, 0 < Q t) ∧
+\end{Lean}
+
+\textbf{Line 74.} For every real $t$ with $0\le t\le1$ the strict
+inequality $Q(t)>0$ holds. Some coefficients can be negative. This
+assertion about the sum is the main sign estimate of the theorem.
+
+\begin{Lean}[firstnumber=75]
+      deriv (fun u ↦ (f u)^[n] 0) c / deriv ((f c)^[n-1]) c = Q 1
+\end{Lean}
+
+\textbf{Line 75.} In the numerator the expression \texttt{fun u} binds
+the parameter. In the denominator the function being differentiated is
+the iterate of the fixed map $f_c$. We obtain
+\[
+ \frac{\displaystyle\left.\frac{d}{du}f_u^n(0)\right|_{u=c}}
+      {\displaystyle (f_c^{n-1})'(c)}=Q(1)>0 ,
+\]
+where the inequality uses line 74. The derivatives are nonzero and
+have the same sign.
+
+To see why the quotient is $Q(1)$, write
+$u_j=\left.\frac{d}{du} f_u^j(0)\right|_{u=c}$. Since $f_u(0)=u$, we have
+$u_1=1$. Differentiating $f_u^{j+1}(0)=|f_u^j(0)|^\ell+u$ and applying
+the chain rule to $f_c^j$ gives
+\[
+    u_{j+1}=1+f_c'(f_c^j(0))u_j,\qquad
+    D_j=f_c'(f_c^j(0))D_{j-1}\quad(1\le j<n).
+\]
+Divide the first identity by $D_j$ and use the second one. We get
+\[
+   \frac{u_{j+1}}{D_j}-\frac{u_j}{D_{j-1}}=\frac1{D_j},
+   \qquad
+   \frac{u_n}{D_{n-1}}=1+\sum_{j=1}^{n-1}\frac1{D_j}=Q(1).
+\]
+In the sum the intermediate quotients cancel and $u_1/D_0=1$.
+
+For $c=-1$ the least period is two. Here $D_1=-\ell$, $u_2=1-\ell$
+and $Q(t)=1-t/\ell$. Both derivatives are negative, and their quotient
+is $1-1/\ell>0$.
+
+We can now see the force of the sign. The function $u\mapsto f_u^n(0)$
+vanishes at $c$ and has nonzero derivative there. It therefore changes
+sign at $c$. The sign of $D_{n-1}$ tells us in which direction the
+crossing occurs.
+\newpage
+\section{Speed of preimages}\label{sec:speed}
+
+For one parameter there can be many preimages of $0$. To speak of a
+derivative we first choose a particular point and specify how we will
+follow it. Lines 81--89 describe the choice at the initial parameter.
+Lines 94--99 will describe the motion.
+
+\begin{Lean}[firstnumber=81]
+def Theorem1_4 : Prop :=
+  ∀ {ℓ : ℝ}, 1 < ℓ → ∀ c₀ : ℝ,
+    let f (c x : ℝ) := |x| ^ ℓ + c
+    let T (s : ℝ) := |s+c₀| ^ ℓ
+\end{Lean}
+
+\textbf{Lines 81 and 82.} We fix the real order $\ell>1$ and the base
+parameter $c_0$. Two hypotheses on $c_0$ come later, in lines 90--92.
+
+\textbf{Line 83.} The family $f_c$ is defined for a variable parameter
+$c$. This will let us differentiate with respect to $c$ at $c_0$.
+
+\textbf{Line 84.} Here the parameter is fixed. Translate the critical
+value $c_0$ to the origin by writing $z=x-c_0$. The variable \texttt{s}
+in the definition of $T$ is a dummy variable. We call it $z$ here to
+distinguish it from the particular distance in line 87. We get
+\[
+      T(z)=f_{c_0}(c_0+z)-c_0=|z+c_0|^\ell,\qquad
+      T^i(z)=f_{c_0}^i(c_0+z)-c_0 .
+\]
+The formula for $T^i$ follows by induction on $i$. The critical point of $T$ is
+$-c_0$, and this is the only point which $T$ sends to zero.
+
+\begin{Lean}[firstnumber=85]
+    let a := (2 : ℝ) ^ (ℓ-1)⁻¹
+    let η := min ℓ⁻¹ (1-ℓ⁻¹) / 2
+\end{Lean}
+
+\textbf{Line 85.} The constant called \texttt{a} is again
+$a_*=2^{1/(\ell-1)}$. In the article the letter $a$ also occurs in the
+coordinate change with the meaning $-c$. In the Lean statement
+\texttt{a} depends only on the order $\ell$.
+
+\textbf{Line 86.} Write $\alpha=1/\ell$ and $\delta=1-\alpha$. Then
+$\eta=\tfrac12\min\{\alpha,\delta\}>0$. The division by two applies
+to the minimum. For $\ell=2$ we get $\eta=1/4$.
+
+\begin{Lean}[firstnumber=87]
+    let pair (s : ℝ) (d : ℕ) :=
+      0 < s ∧ s < (-c₀)^ℓ ∧ 0 < d ∧ T^[d] s = 0 ∧
+      ∀ i, 0 < i → i < d → s < T^[i] s
+\end{Lean}
+
+\textbf{Line 87.} We will call a real number $s$ and a natural number
+$d$ an admissible pair if they satisfy the next two lines. This is
+condition (1.5) of the article, at $c_0$.
+
+\textbf{Line 88.} We require $0<s<(-c_0)^\ell=T(0)$, $d>0$ and
+$T^d(s)=0$. Thus $T^{d-1}(s)=-c_0$. Returning to the original
+coordinate, $x_0=c_0+s$ satisfies $f_{c_0}^{d-1}(x_0)=0$.
+
+\textbf{Line 89.} At every intermediate time $0<i<d$ we require
+$T^i(s)>s$. An earlier visit of $x_0$ to zero at time $j<d-1$ would give
+$T^{j+1}(s)=0$, contradicting this inequality. Thus $d-1$ is the
+\emph{first} visit of $x_0$ to zero. For $d=1$ there are no intermediate
+times and $x_0=0$.
+\newpage
+\subsection{Which pairs must satisfy the estimate?}
+
+There are two hypotheses on the base parameter and two conclusions.
+The first conclusion supplies arbitrarily small distances. The second
+applies to every admissible pair.
+
+\begin{Lean}[firstnumber=90]
+    c₀ ∈ Ioo (-a) (-1) →
+    (∀ p : ℝ, ∀ n : ℕ, 0 < n → (f c₀)^[n] p = p →
+      1 < |deriv ((f c₀)^[n]) p|) →
+\end{Lean}
+
+\textbf{Line 90.} The notation \texttt{Ioo} denotes an open interval.
+The assumption is $-a_*<c_0<-1$. In particular $-c_0>1$, so
+$0<-c_0<(-c_0)^\ell$.
+
+\textbf{Lines 91 and 92.} Choose any real point $p$ and any positive
+integer $n$ for which $f_{c_0}^n(p)=p$. We assume
+\[
+                      |(f_{c_0}^n)'(p)|>1 .
+\]
+This says that every periodic orbit is repelling. Taking a multiple
+of the least period raises the absolute value of the multiplier to a
+positive integer power, as we saw in line 53. The assumption concerns
+only $c_0$. The theorem requires no repulsion hypothesis at neighboring
+parameters.
+
+\begin{Lean}[firstnumber=93]
+    (∀ ε : ℝ, 0 < ε → ∃ s d, pair s d ∧ s < ε) ∧
+\end{Lean}
+
+\textbf{Line 93.} Give us any $\varepsilon>0$. We can find an
+admissible pair $(s,d)$ with $0<s<\varepsilon$. Both $s$ and $d$
+can depend on $\varepsilon$. For any fixed $d$ there are only finitely
+many solutions of $T^d(s)=0$, since each inverse step has at most two
+choices. In particular, for each $D\ge1$ the admissible distances
+with $d\le D$ form a finite set of positive numbers. Choosing
+$\varepsilon$ below their minimum forces $d>D$. Thus for any sequence
+of admissible distances tending to zero the depths must tend to infinity.
+
+\begin{Lean}[firstnumber=94]
+    ∀ s₀ d, pair s₀ d → ∃ x : ℝ → ℝ,
+\end{Lean}
+
+\textbf{Line 94.} Now choose \emph{any} admissible pair $(s_0,d)$.
+There is no further bound on $s_0$ involving $\varepsilon$. The theorem
+gives a function $x$ for this particular choice. The order of the
+quantifiers allows different pairs at the same parameter to give
+different functions. In \texttt{∃ x : ℝ → ℝ}, the arrow specifies
+the domain and codomain of $x$. In \texttt{pair s₀ d →} the arrow
+expresses an implication.
+
+For example, at depth one the only choice is $s_0=-c_0$. At depth two,
+$T(s_0)=-c_0$ and $T(s_0)>s_0$, so $c_0+s_0<0$. Solving for $s_0$ gives
+\[
+\renewcommand{\arraystretch}{1.25}
+\begin{array}{c|c|c}
+ d & x_0=c_0+s_0 & s_0\\ \hline
+ 1 & 0 & -c_0\\
+ 2 & -(-c_0)^\alpha & -c_0-(-c_0)^\alpha
+\end{array}\, .
+\]
+The second distance is positive since $-c_0>1$ and $\alpha<1$.
+Both distances satisfy the upper bound in line 88. Even in these two
+examples the value of $c_0$ alone does not specify $s_0$.
+\newpage
+\subsection{The function that is differentiated}
+
+Keep $\ell,c_0,s_0,d$ fixed. Only $c$ varies. We must follow the
+preimage through $x_0=c_0+s_0$ and subtract the moving critical value.
+
+\begin{Lean}[firstnumber=95]
+      AnalyticAt ℝ x c₀ ∧ x c₀ = c₀+s₀ ∧
+      (∀ᶠ c in 𝓝 c₀, (f c)^[d-1] (x c) = 0) ∧
+\end{Lean}
+
+\textbf{Line 95.} The function $x\colon\mathbb R\to\mathbb R$ chosen
+in line 94 is real analytic at $c_0$, and $x(c_0)=x_0$. This means
+that $x$ is given by a convergent power series near $c_0$. Its values
+far from $c_0$ play no role.
+
+\textbf{Line 96.} The symbol $\forall^{\mathrm f}$ with the neighborhood
+filter $\mathcal N(c_0)$ means that there exists $\rho>0$ such that
+\[
+           |c-c_0|<\rho \quad\Longrightarrow\quad
+                     f_c^{d-1}(x(c))=0 .
+\]
+We use the time $d-1$ to stop before the critical step. When $d=1$,
+the iterate is the identity and this equation forces $x(c)=0$ nearby.
+
+\begin{Lean}[firstnumber=97]
+      (∀ y : ℝ → ℝ, ContinuousAt y c₀ → y c₀ = c₀+s₀ →
+        (∀ᶠ c in 𝓝 c₀, (f c)^[d-1] (y c) = 0) → y =ᶠ[𝓝 c₀] x) ∧
+\end{Lean}
+
+\textbf{Line 97.} Take another function $y$ continuous at $c_0$ and
+passing through the same point, $y(c_0)=c_0+s_0$. Continuity at that
+one parameter suffices.
+
+\textbf{Line 98.} Suppose $f_c^{d-1}(y(c))=0$ near $c_0$. The notation
+$y=^{\mathrm f}[\mathcal N(c_0)]\,x$ means that $y(c)=x(c)$ on some
+neighborhood of $c_0$, possibly smaller than the preceding ones.
+Indeed, the signs of the iterates before the first visit to zero persist
+by continuity. Each sign selects one inverse of
+$|z|^\ell+c=w$, namely $z=\pm(w-c)^{1/\ell}$. Following these choices
+backwards gives local uniqueness.
+
+\begin{Lean}[firstnumber=99]
+      η / (2*a^ℓ) ≤ -deriv (fun c ↦ (x c - c)^η) c₀
+\end{Lean}
+
+\textbf{Line 99.} Define $s(c)=x(c)-c$. Since $s(c_0)=s_0>0$,
+the distance is positive nearby. The derivative operator acts on the whole function
+$c\mapsto(x(c)-c)^\eta$. Lean writes the lower bound on the left
+and the negative of the derivative on the right. By the chain rule the conclusion reads
+\[
+ -\left.\frac{d}{dc}\big(s(c)^\eta\big)\right|_{c=c_0}
+       =\eta s_0^{\eta-1}\big(1-x'(c_0)\big)
+       \ \ge\ \frac{\eta}{2a_*^\ell}.
+\]
+The $1$ comes from differentiating the critical value $c$. At depth two,
+$x(c)=-(-c)^\alpha$ gives $-s'(c_0)=1-\alpha(-c_0)^{\alpha-1}$.
+At every depth the bound gives $s'(c_0)<0$. The lower bound for the
+negative derivative of the \emph{power} depends only on $\ell$.
+
+In \texttt{MovingPreimage.lean}, the same distance is written as
+\texttt{movingDistance ℓ c₀ s₀ d c}. Only the last argument varies.
+
+\textbf{Why use a bound independent of the pair?}
+Suppose the same branch persists with positive distance and the
+estimate holds throughout $[c_0,c_1]$, where $c_1>c_0$. The mean
+value theorem gives
+\[
+ 0<s(c_1)^\eta\le s_0^\eta-\frac{\eta}{2a_*^\ell}(c_1-c_0).
+\]
+For $s_0$ sufficiently small this is impossible. Line 93 supplies just
+such pairs. This is the use of the speed estimate in the density argument.
+\newpage
+\fancyfoot[C]{\small\sffamily\hyperref[guide:contents]{Contents}}
+\renewcommand{\leanspacing}{1.26}
+% Keep the numbers visible in the margin, outside the text of the code
+% when a PDF reader supports ActualText during selection.
+\renewcommand{\theFancyVerbLine}{%
+  \pdfextension literal direct {/Span << /ActualText <FEFF> >> BDC}%
+  \sffamily\footnotesize\color{accent}\arabic{FancyVerbLine}%
+  \pdfextension literal direct {EMC}}
+% The theorem bodies below are copied from the paper so that the guide
+% can be compiled by itself. Preserve the paper's equation numbers.
+\phantomsection\label{app:full}
+\addcontentsline{toc}{section}{The four theorems in the paper and in Lean}
+\markboth{The paper and Lean}{}
+\newcounter{theorem}
+\renewcommand{\thetheorem}{1.\arabic{theorem}}
+\renewcommand{\theequation}{1.\arabic{equation}}
+\newenvironment{theorem}[1][]{%
+  \refstepcounter{theorem}\label{full:\arabic{theorem}}%
+  \pdfbookmark[2]{Theorem \thetheorem\space #1}{pair.\arabic{theorem}}%
+  {\sffamily\bfseries\Large\color{ink}Theorem \thetheorem\enspace #1\par}%
+  \medskip
+}{\par}
+\newcommand{\leanheading}[1]{%
+  \bigskip
+  {\sffamily\bfseries\large\color{ink}Lean statement\hfill
+   \normalfont\small\sffamily\hyperref[#1]{Line-by-line explanation on page~\pageref*{#1}}\par}%
+  \smallskip}
+
+\begin{theorem}[Monotonicity of entropy]\label{thm:entropy}
+For every real $\ell>1$ and every $c_1<c_2$ we have
+\[
+ h_{\rm top}(f_{c_1}|_{K_{c_1}})\ge h_{\rm top}(f_{c_2}|_{K_{c_2}}).
+\]
+The entropy is $\log 2$ for $c\le-a_*$ and zero for $c\ge-1$.
+On $[-a_*,c_+]$ the number $L_n(f_c|_{K_c})$ of laps of $f_c^n$ on $K_c$ is
+nonincreasing in $c$ for every $n\ge1$.
+\end{theorem}
+
+\medskip
+\textbf{Notation.} For $f_c(x)=|x|^\ell+c$, let $K_c$ be the set of points
+whose forward orbits are bounded. We use natural logarithms and assign
+entropy zero to the empty set. The parameters denoted by \texttt{a}
+and \texttt{b} in lines 34 and 35 are
+\[
+   a_*=2^{1/(\ell-1)},\qquad
+   c_+=(1-1/\ell)\,\ell^{-1/(\ell-1)}.
+\]
+A lap is a maximal interval of strict monotonicity. In line 42,
+\texttt{AntitoneOn} compares the counts at two parameters for the same $n$.
+
+\leanheading{sec:entropy}
+\begin{Lean}[firstnumber=29]
+def Theorem1_1 : Prop :=
+  ∀ {ℓ : ℝ}, 1 < ℓ →
+    let f (c x : ℝ) := |x| ^ ℓ + c
+    let K (c : ℝ) := {x : ℝ | ∃ R, ∀ n : ℕ, |(f c)^[n] x| ≤ R}
+    let h (c : ℝ) := max 0 (Dynamics.coverEntropy (f c) (K c))
+    let a := (2 : ℝ) ^ (ℓ-1)⁻¹
+    let b := (1-ℓ⁻¹) * ℓ ^ (-(ℓ-1)⁻¹)
+    let L (c : ℝ) (n : ℕ) :=
+      {J : Set ℝ | Maximal (fun I : Set ℝ ↦ I ⊆ K c ∧ I.OrdConnected ∧
+        (StrictMonoOn ((f c)^[n]) I ∨ StrictAntiOn ((f c)^[n]) I)) J}.ncard
+    (∀ c₁ c₂ : ℝ, c₁ < c₂ → h c₂ ≤ h c₁) ∧
+    (∀ c ≤ -a, h c = ↑(Real.log 2)) ∧
+    (∀ c ≥ (-1 : ℝ), h c = 0) ∧
+    (∀ n : ℕ, 0 < n → AntitoneOn (fun c ↦ L c n) (Icc (-a) b))
+\end{Lean}
+
+\newpage
+\begin{theorem}[Density of hyperbolicity]\label{thm:density}
+For every real $\ell>1$ the parameters for which the critical orbit
+converges to an attracting cycle form a relatively open dense subset
+of $[-a_*,c_+]$. Including the parameters for which the critical
+orbit escapes to infinity, we obtain an open dense subset of
+$\mathbb R$. For each of these parameters the map is uniformly
+expanding on the set of bounded orbits outside the attracting
+basin, with the whole of $K_c$ understood in the escape case.
+\end{theorem}
+
+\medskip
+\textbf{Notation.} For $f_c(x)=|x|^\ell+c$, the set $K_c$ consists of points
+with bounded forward orbits. The interval \texttt{J} in line 51 has endpoints
+$-a_*=-2^{1/(\ell-1)}$ and $c_+=(1-1/\ell)\ell^{-1/(\ell-1)}$.
+The sets \texttt{A} and \texttt{E} describe attraction and escape, respectively.
+
+On a set $Y$, uniform expansion means that there are $A>0$ and $\lambda>1$
+such that $|(f_c^n)'(x)|\ge A\lambda^n$ for every $x\in Y$ and every $n\ge1$.
+Lines 63 and 64 specify $Y$ in the two cases.
+
+\leanheading{sec:density}
+\begin{Lean}[firstnumber=47]
+def Theorem1_2 : Prop :=
+  ∀ {ℓ : ℝ}, 1 < ℓ →
+    let f (c x : ℝ) := |x| ^ ℓ + c
+    let K (c : ℝ) := {x : ℝ | ∃ R, ∀ n : ℕ, |(f c)^[n] x| ≤ R}
+    let J := Icc (-((2 : ℝ) ^ (ℓ-1)⁻¹)) ((1-ℓ⁻¹) * ℓ ^ (-(ℓ-1)⁻¹))
+    let attracts (c p : ℝ) (n : ℕ) :=
+      0 < n ∧ (f c)^[n] p = p ∧ |deriv ((f c)^[n]) p| < 1
+    let B (c p : ℝ) := {x : ℝ | Tendsto (fun n : ℕ ↦
+      Metric.infDist ((f c)^[n] x) (range (fun i : ℕ ↦ (f c)^[i] p))) atTop (𝓝 0)}
+    let A := {c : ℝ | ∃ p n, attracts c p n ∧ 0 ∈ B c p}
+    let E := {c : ℝ | Tendsto (fun n : ℕ ↦ (f c)^[n] 0) atTop atTop}
+    let expands (c : ℝ) (Y : Set ℝ) :=
+      ∃ a r : ℝ, 0 < a ∧ 1 < r ∧ ∀ x ∈ Y, ∀ n : ℕ, 0 < n →
+        a * r^n ≤ |deriv ((f c)^[n]) x|
+    IsOpen {c : J | (c : ℝ) ∈ A} ∧ Dense {c : J | (c : ℝ) ∈ A} ∧
+    IsOpen (A ∪ E) ∧ Dense (A ∪ E) ∧
+    (∀ c p n, attracts c p n → expands c (K c \ B c p)) ∧
+    (∀ c ∈ E, expands c (K c))
+\end{Lean}
+
+\newpage
+\setcounter{equation}{1}
+\begin{theorem}[Positive transversality]\label{thm:transversal}
+If $0$ has least period $n$ for $f_c$, then
+\begin{equation}\label{eq:sum}
+ Q(t):=\sum_{j=0}^{n-1}\frac{t^j}{(f_c^j)'(c)}>0
+ \qquad(0\le t\le1).
+\end{equation}
+In particular
+\begin{equation}\label{eq:transversal}
+ \frac{\partial_c f_c^n(0)}{(f_c^{n-1})'(c)}=Q(1)>0 .
+\end{equation}
+\end{theorem}
+
+\medskip
+\textbf{Which derivative?} Fix $\ell>1$ and write $f_u(x)=|x|^\ell+u$.
+The numerator in \eqref{eq:transversal} differentiates $u\mapsto f_u^n(0)$
+at $u=c$. The denominator differentiates $x\mapsto f_c^{n-1}(x)$ at $x=c$.
+Line 75 keeps these variables separate.
+
+Line 73 makes explicit why the fractions in \eqref{eq:sum} are defined.
+For $j<n$ the product giving $(f_c^j)'(c)$ involves only the points
+$f_c(0),\ldots,f_c^j(0)$, all nonzero by minimality of the period.
+For $j=0$ the product is empty and the derivative is one.
+
+\leanheading{sec:transversality}
+\begin{Lean}[firstnumber=68]
+def Theorem1_3 : Prop :=
+  ∀ {ℓ : ℝ}, 1 < ℓ → ∀ (c : ℝ) (n : ℕ), 0 < n →
+    let f (u x : ℝ) := |x| ^ ℓ + u
+    let Q (t : ℝ) := ∑ j ∈ Finset.range n, t^j / deriv ((f c)^[j]) c
+    minimalPeriod (f c) 0 = n →
+      (∀ j < n, deriv ((f c)^[j]) c ≠ 0) ∧
+      (∀ t ∈ Icc (0 : ℝ) 1, 0 < Q t) ∧
+      deriv (fun u ↦ (f u)^[n] 0) c / deriv ((f c)^[n-1]) c = Q 1
+\end{Lean}
+
+\newpage
+\setcounter{equation}{6}
+\begin{theorem}[Speed of preimages]\label{thm:speed}
+Fix $-a_*<c_0<-1$ and suppose every periodic orbit of $f_{c_0}$
+is repelling. There are pairs $(s_0,d)$ satisfying \eqref{eq:pre}
+at $c_0$ with $s_0$ arbitrarily close to zero.
+
+For every such pair, let $x(c)$ be the unique local analytic
+solution of $f_c^{d-1}(x(c))=0$ with $x(c_0)=c_0+s_0$.
+Then the distance $s(c)=x(c)-c$ satisfies
+\begin{equation}\label{eq:speed}
+ -\left.\frac{d}{dc}\big(s(c)^\eta\big)\right|_{c=c_0}
+ \ge \frac{\eta}{2a_*^\ell},
+ \qquad \eta=\frac12\min\{\alpha,\delta\}.
+\end{equation}
+\end{theorem}
+
+\medskip
+\textbf{The pairs in \eqref{eq:pre}.} Fix $\ell>1$ and put
+$\alpha=1/\ell$, $\delta=1-\alpha$ and $a_*=2^{1/(\ell-1)}$.
+For $f_c(x)=|x|^\ell+c$ set $T_c(z)=|z+c|^\ell$ and $M=(-c)^\ell$
+when $-a_*<c<-1$. The integer $d$ is positive and
+\setcounter{equation}{4}
+\begin{equation}\label{eq:pre}
+ 0<s<M,\qquad T_c^d(s)=0,\qquad T_c^i(s)>s\quad(0<i<d).
+\end{equation}
+Lines 87--89 impose these conditions at $c_0$. Line 93 asserts existence
+for arbitrarily small distances. Line 94 starts again with \emph{every}
+admissible pair.
+
+\leanheading{sec:speed}
+\begin{Lean}[firstnumber=81]
+def Theorem1_4 : Prop :=
+  ∀ {ℓ : ℝ}, 1 < ℓ → ∀ c₀ : ℝ,
+    let f (c x : ℝ) := |x| ^ ℓ + c
+    let T (s : ℝ) := |s+c₀| ^ ℓ
+    let a := (2 : ℝ) ^ (ℓ-1)⁻¹
+    let η := min ℓ⁻¹ (1-ℓ⁻¹) / 2
+    let pair (s : ℝ) (d : ℕ) :=
+      0 < s ∧ s < (-c₀)^ℓ ∧ 0 < d ∧ T^[d] s = 0 ∧
+      ∀ i, 0 < i → i < d → s < T^[i] s
+    c₀ ∈ Ioo (-a) (-1) →
+    (∀ p : ℝ, ∀ n : ℕ, 0 < n → (f c₀)^[n] p = p →
+      1 < |deriv ((f c₀)^[n]) p|) →
+    (∀ ε : ℝ, 0 < ε → ∃ s d, pair s d ∧ s < ε) ∧
+    ∀ s₀ d, pair s₀ d → ∃ x : ℝ → ℝ,
+      AnalyticAt ℝ x c₀ ∧ x c₀ = c₀+s₀ ∧
+      (∀ᶠ c in 𝓝 c₀, (f c)^[d-1] (x c) = 0) ∧
+      (∀ y : ℝ → ℝ, ContinuousAt y c₀ → y c₀ = c₀+s₀ →
+        (∀ᶠ c in 𝓝 c₀, (f c)^[d-1] (y c) = 0) → y =ᶠ[𝓝 c₀] x) ∧
+      η / (2*a^ℓ) ≤ -deriv (fun c ↦ (x c - c)^η) c₀
+\end{Lean}
+
+\label{guide:last}
+\end{document}

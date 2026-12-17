@@ -1,0 +1,103 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+# The workflow also runs on contributions from forks after publication.
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  proofs:
+    name: Lean proofs, audit and kernel replay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      LEAN_NUM_THREADS: '2'
+      MATHLIB_NO_CACHE_ON_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Elan and the toolchain specified by the project
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --show-error --silent --location --retry 3 \
+            https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz \
+            --output elan.tar.gz
+          echo '797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4  elan.tar.gz' | sha256sum --check
+          tar xzf elan.tar.gz
+          ./elan-init -y --no-modify-path --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat "$GITHUB_WORKSPACE/lean-toolchain")"
+
+      - name: Fetch the pinned Mathlib dependencies
+        run: |
+          lean --version
+          lake --version
+          bash scripts/fetch-mathlib.sh
+          git diff --exit-code HEAD -- lean-toolchain lakefile.toml lake-manifest.json
+
+      - name: Build the proof library from source
+        run: lake --wfail build
+
+      - name: Check axiom dependencies, statements, proof index and guide
+        run: lake env lean -DwarningAsError=true Audit.lean | tee audit.txt
+
+      - name: Replay project declarations in the Lean kernel
+        run: lake env lean --run Replay.lean | tee replay.txt
+
+      - name: Verify that no tracked file changed
+        run: git diff --exit-code HEAD
+
+      - name: Save the verification reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-${{ github.sha }}
+          path: |
+            audit.txt
+            replay.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  documents:
+    name: Manuscript and reading guide
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install LaTeX and the fonts used by the guide
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            latexmk texlive-latex-extra texlive-luatex texlive-fonts-recommended \
+            texlive-fonts-extra fonts-dejavu-core lmodern cm-super poppler-utils
+
+      - name: Compile both documents and check their final logs
+        run: bash scripts/build-docs.sh
+
+      - name: Save the two PDFs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: documents-${{ github.sha }}
+          path: |
+            build/entropy-and-hyperbolicity-real-powers.pdf
+            build/reading-the-lean-statements.pdf
+          if-no-files-found: error
+          retention-days: 14

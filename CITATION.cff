@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Please cite the manuscript below when referring to the results or the Lean formalization."
+type: software
+title: EntropyRealPowers
+authors:
+  - family-names: Smania
+    given-names: Daniel
+version: "0.1.0"
+repository-code: "https://github.com/SmaniaD/EntropyRealPowers"
+license: Apache-2.0
+preferred-citation:
+  type: unpublished
+  title: "Monotonicity of entropy and density of hyperbolicity for |x|^ℓ + c with real critical order ℓ > 1"
+  authors:
+    - family-names: Smania
+      given-names: Daniel
+  year: 2026
+  month: 12
+  notes: >-
+    Manuscript dated December 16, 2026, with a Lean 4 formalization.
+    Manuscript (LaTeX source and PDF) © 2026 Daniel Smania. All rights reserved.
+  url: "https://github.com/SmaniaD/EntropyRealPowers/blob/main/docs/pdf/entropy-and-hyperbolicity-real-powers.pdf"

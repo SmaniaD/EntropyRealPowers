@@ -1,0 +1,17 @@
+/.lake/
+/build/
+*.olean
+*.ilean
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.pdf
+!/docs/pdf/entropy-and-hyperbolicity-real-powers.pdf
+!/docs/pdf/reading-the-lean-statements.pdf
+*.synctex.gz
+*.toc
+.DS_Store
